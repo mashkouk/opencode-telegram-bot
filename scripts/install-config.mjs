@@ -180,6 +180,96 @@ async function promptConfiguration(home, values, onlyKeys) {
   } finally { prompt.close(); }
 }
 
+async function quickConfigure(home, values) {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error("Configuration needs an interactive terminal.");
+  let hide = false;
+  const output = new Writable({ write(chunk, _, done) { if (!hide) process.stdout.write(chunk); done(); } });
+  const prompt = createInterface({ input: process.stdin, output, terminal: true, historySize: 0 });
+  prompt.on("SIGINT", () => { prompt.close(); process.exitCode = 130; });
+
+  const total = 4;
+  const header = (index, text) => process.stdout.write(`\n  \x1b[1m\x1b[36m${index}/${total}\x1b[0m \x1b[1m${text}\x1b[0m\n`);
+  const hint = (text) => process.stdout.write(`     \x1b[2m${text}\x1b[0m\n`);
+
+  async function ask(key, label, options = {}) {
+    const { secret = isSecret(key), hint: hintText, defaultValue = values[key] || defaults[key] || "" } = options;
+    for (;;) {
+      const shown = defaultValue && !secret ? ` [${defaultValue}]` : defaultValue && secret ? " [saved]" : "";
+      process.stdout.write(`  ${label}${shown}: `);
+      let answer;
+      try {
+        if (secret) hide = true;
+        answer = await prompt.question("");
+      } finally {
+        if (hide) process.stdout.write("\n");
+        hide = false;
+      }
+      const trimmed = answer.trim();
+      const next = (secret && answer.length && trimmed ? answer : trimmed) || defaultValue;
+      if (!next) {
+        process.stdout.write("  \x1b[33mاین مقدار الزامی است.\x1b[0m\n");
+        continue;
+      }
+      const problem = validationError(key, next);
+      if (problem) {
+        process.stdout.write(`  \x1b[33m${problem}\x1b[0m\n`);
+        continue;
+      }
+      try { encodeValue(next); } catch {
+        process.stdout.write("  \x1b[33mاین مقدار قابل ذخیره نیست.\x1b[0m\n");
+        continue;
+      }
+      if (hintText) hint(hintText);
+      return next;
+    }
+  }
+
+  try {
+    process.stdout.write("  \x1b[2mEnter مقدار پیش‌فرض را نگه می‌دارد. مقادیر حساس هنگام تایپ نمایش داده نمی‌شوند.\x1b[0m\n");
+
+    header(1, "توکن ربات تلگرام");
+    hint("از @BotFather با دستور /newbot بگیر.");
+    values.TELEGRAM_BOT_TOKEN = await ask("TELEGRAM_BOT_TOKEN", "توکن ربات");
+
+    header(2, "شناسه عددی تلگرام شما (مالک)");
+    hint("از @userinfobot بگیر. نام کاربری قبول نیست.");
+    values.TELEGRAM_ALLOWED_USER_ID = await ask("TELEGRAM_ALLOWED_USER_ID", "شناسه عددی");
+
+    header(3, "زبان و مدل");
+    hint("زبان رابط ربات؛ پیش‌فرض فارسی است.");
+    const locale = await ask("BOT_LOCALE", "زبان (fa/en/de/...)", { defaultValue: values.BOT_LOCALE || "fa" });
+    values.BOT_LOCALE = locale;
+    const currentModel = values.OPENCODE_MODEL_PROVIDER && values.OPENCODE_MODEL_ID
+      ? `${values.OPENCODE_MODEL_PROVIDER}/${values.OPENCODE_MODEL_ID}`
+      : "opencode/muse-spark-1.3-contributor-free";
+    const model = await ask("OPENCODE_MODEL", "مدل (provider/model)", { defaultValue: currentModel });
+    const slash = model.indexOf("/");
+    if (slash < 1 || slash === model.length - 1) throw new Error("مدل باید به شکل provider/model باشد.");
+    values.OPENCODE_MODEL_PROVIDER = model.slice(0, slash);
+    values.OPENCODE_MODEL_ID = model.slice(slash + 1);
+
+    header(4, "اتصال به OpenCode");
+    values.OPENCODE_SERVER_VERSION = values.OPENCODE_SERVER_VERSION || "v2";
+    values.OPENCODE_SERVER_USERNAME = values.OPENCODE_SERVER_USERNAME || "opencode";
+    if (process.env.EASY_OPENCODE_URL) values.OPENCODE_API_URL = process.env.EASY_OPENCODE_URL;
+    if (process.env.EASY_OPENCODE_PASSWORD) values.OPENCODE_SERVER_PASSWORD = process.env.EASY_OPENCODE_PASSWORD;
+    if (!values.OPENCODE_SERVER_PASSWORD) {
+      hint("رمز سرویس OpenCode؛ اگر سرویس محلی است در فایل وضعیت ذخیره شده است.");
+      values.OPENCODE_SERVER_PASSWORD = await ask("OPENCODE_SERVER_PASSWORD", "رمز سرور OpenCode", { secret: true });
+    }
+    values.OPENCODE_AUTO_RESTART_ENABLED = "true";
+    process.stdout.write("  \x1b[32m✔\x1b[0m اتصال OpenCode تنظیم شد\n");
+
+    await saveConfig(home, values);
+    const masked = values.TELEGRAM_BOT_TOKEN ? `${values.TELEGRAM_BOT_TOKEN.slice(0, 6)}…` : "-";
+    process.stdout.write(`\n  \x1b[32m✔\x1b[0m تنظیمات ذخیره شد (0600)\n`);
+    process.stdout.write(`     توکن: ${masked}   |   مالک: ${values.TELEGRAM_ALLOWED_USER_ID}   |   زبان: ${values.BOT_LOCALE}\n`);
+    process.stdout.write(`     مدل: ${values.OPENCODE_MODEL_PROVIDER}/${values.OPENCODE_MODEL_ID}\n`);
+  } finally {
+    prompt.close();
+  }
+}
+
 function providerAction(action, provider, values) {
   const env = { ...process.env };
   const v2 = values.OPENCODE_SERVER_VERSION !== "v1";
@@ -212,6 +302,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     else if (action === "ai-env") await promptConfiguration(home, await readConfig(join(home, ".env")), aiEnvironmentKeys);
     else if (action === "configure") await configure(home, await readConfig(join(home, ".env")));
+    else if (action === "quick") await quickConfigure(home, await readConfig(join(home, ".env")));
     else if (["login", "accounts", "switch"].includes(action)) providerAction(action, provider, await readConfig(join(home, ".env")));
     else throw new Error("Invalid installer action.");
   } catch (error) {

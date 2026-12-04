@@ -1,16 +1,16 @@
 # OpenCode Telegram Bot
 
-### Interactive Linux installer
+### Easy Linux installer
 
-From your checkout, run `bash install.sh`. The menu builds the bot, configures required and optional variables, optionally installs OpenCode and FFmpeg, and lets you start, stop, or inspect the bot. Run it as the OS user who owns the OpenCode service and provider accounts. Configuration is saved under `OPENCODE_TELEGRAM_HOME` (or `~/.config/opencode-telegram-bot` by default), with secrets hidden during entry and stored in a private `.env`.
-
-Run this bootstrap from an interactive Linux terminal. Review the script first; use `--install` instead of `--menu` to open the installation wizard directly.
+One command installs everything: prerequisites, Node.js, the bot, OpenCode, account login, configuration, a systemd service, and starts the bot. Run it as the OS user who owns the OpenCode service and provider accounts.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Imluckyluke/opencode-telegram-bot/main/install.sh | bash -s -- --menu
+curl -fsSL https://raw.githubusercontent.com/mashkouk/opencode-telegram-bot/main/install.sh | bash -s -- --easy
 ```
 
-Common options: `bash install.sh --install`, `bash install.sh --configure`, `bash install.sh --login` (provider picker), `bash install.sh --login openai`, and `bash install.sh --compat`. Use `--help` for the full list. Provider authentication runs OpenCode's official CLI; it supports the authentication methods exposed by the connected provider.
+The wizard asks only for your Telegram bot token, numeric user ID, language, and model. From your checkout, `bash install.sh` opens the colored menu, and `bash install.sh --easy` runs the same one-step install. Configuration is saved under `OPENCODE_TELEGRAM_HOME` (or `~/.config/opencode-telegram-bot` by default), with secrets hidden during entry and stored in a private `.env`.
+
+Common options: `bash install.sh --install` (step-by-step), `bash install.sh --configure`, `bash install.sh --login` (provider picker), `bash install.sh --service-install`, and `bash install.sh --compat`. Use `--help` for the full list. Provider authentication runs OpenCode's official CLI; it supports the authentication methods exposed by the connected provider.
 
 [راهنمای فارسی نصب و تنظیم سرور تازه](docs/INSTALL-FA.md)
 
