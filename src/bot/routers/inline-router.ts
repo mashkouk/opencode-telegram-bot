@@ -372,16 +372,20 @@ async function editInlineMessage(  api: Bot<Context>["api"],
   // stay real tables — same rendering as the DM chat. Guest answers skip the
   // question: they already reply to the user's message.
   const questionPrefix = includeQuestion ? `> ${query.trim()}\n\n` : "";
-  try {
-    const richSource = `${questionPrefix}${answer.trim()}`;
-    const parts = renderAssistantFinalPartsSafe(truncateInlineText(richSource, INLINE_RICH_BUDGET_CHARS));
-    const blocks = parts.flatMap((part) => part.blocks);
-    if (blocks.length > 0) {
-      await api.editMessageTextInline(inlineMessageId, { blocks });
-      return true;
+  // Rich blocks render as "unsupported message" on older Telegram clients,
+  // so skip them entirely when the owner enabled legacy compatibility mode.
+  if (useRichText()) {
+    try {
+      const richSource = `${questionPrefix}${answer.trim()}`;
+      const parts = renderAssistantFinalPartsSafe(truncateInlineText(richSource, INLINE_RICH_BUDGET_CHARS));
+      const blocks = parts.flatMap((part) => part.blocks);
+      if (blocks.length > 0) {
+        await api.editMessageTextInline(inlineMessageId, { blocks });
+        return true;
+      }
+    } catch (error) {
+      logger.debug("[Bot] Inline rich edit failed, retrying as Markdown", error);
     }
-  } catch (error) {
-    logger.debug("[Bot] Inline rich edit failed, retrying as Markdown", error);
   }
   // 2. Classic Markdown text (no native tables, but widely supported).
   const trimmed = truncateInlineText(
