@@ -21,7 +21,12 @@ fi
 # reversed with '?' substitutions there. Use the English UI on the
 # console; graphical/SSH terminals keep Persian.
 UI_EN=0
-[[ ${TERM:-} == "linux" ]] && UI_EN=1
+if [[ ${TERM:-} == "linux" || ${TERM:-} == "dumb" ]]; then
+  UI_EN=1
+elif [[ -z ${SSH_CONNECTION:-} && -z ${SSH_TTY:-} && ( ${TERM:-} == screen* || ${TERM:-} == tmux* ) ]]; then
+  # tmux/screen started from the bare console inherits its font limits.
+  UI_EN=1
+fi
 
 REPO=${OPENCODE_REPO_URL:-https://github.com/mashkouk/opencode-telegram-bot.git}
 base=${OPENCODE_INSTALL_ROOT:-${XDG_DATA_HOME:-$HOME/.local/share}/opencode-telegram-installer}

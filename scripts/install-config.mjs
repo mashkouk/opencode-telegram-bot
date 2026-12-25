@@ -32,7 +32,13 @@ const groups = {
 };
 // The Linux console (TERM=linux) cannot render Persian shaping; show
 // English labels there. Graphical/SSH terminals keep Persian.
-const UI_EN = process.env.TERM === "linux";
+const TERM_VAL = process.env.TERM || "";
+const UI_EN =
+  TERM_VAL === "linux" ||
+  TERM_VAL === "dumb" ||
+  (!process.env.SSH_CONNECTION &&
+    !process.env.SSH_TTY &&
+    (TERM_VAL.startsWith("screen") || TERM_VAL.startsWith("tmux")));
 const L = (fa, en) => (UI_EN ? en : fa);
 
 const required = new Set(["TELEGRAM_BOT_TOKEN", "TELEGRAM_ALLOWED_USER_ID", "OPENCODE_MODEL_PROVIDER", "OPENCODE_MODEL_ID"]);
