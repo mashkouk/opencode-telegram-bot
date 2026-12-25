@@ -5,6 +5,17 @@ set -euo pipefail
 set +x
 umask 077
 
+# The installer UI is largely Persian. On minimal systems (e.g. Arch with
+# no generated locale) bash may start in the C/POSIX locale, where
+# multibyte text is counted/sliced by bytes and terminals substitute '?'
+# for glyphs. Switch to C.UTF-8 (built into glibc/musl, no locale-gen
+# needed) when available so bash and child tools handle UTF-8 correctly.
+if ! locale charmap 2>/dev/null | grep -qi 'utf'; then
+  if locale -a 2>/dev/null | grep -qiE '^C\.utf-?8$'; then
+    export LC_ALL=C.UTF-8
+  fi
+fi
+
 REPO=${OPENCODE_REPO_URL:-https://github.com/mashkouk/opencode-telegram-bot.git}
 base=${OPENCODE_INSTALL_ROOT:-${XDG_DATA_HOME:-$HOME/.local/share}/opencode-telegram-installer}
 app_home=${OPENCODE_TELEGRAM_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode-telegram-bot}
