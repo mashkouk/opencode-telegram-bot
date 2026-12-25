@@ -248,14 +248,39 @@ async function quickConfigure(home, values) {
 
     header(3, L("زبان و مدل", "Language & model"));
     hint(L("زبان رابط ربات؛ پیش‌فرض فارسی است.", "Bot UI language; default is Persian."));
-    const locale = await ask("BOT_LOCALE", L("زبان (fa/en/de/...)", "Language (fa/en/de/...)"), { defaultValue: values.BOT_LOCALE || "fa" });
+    const LOCALE_ALIASES = {
+      persian: "fa", farsi: "fa", "\u0641\u0627\u0631\u0633\u06cc": "fa", english: "en", arabic: "ar",
+      german: "de", deutsch: "de", french: "fr", spanish: "es", italian: "it",
+      korean: "ko", portuguese: "pt", russian: "ru", turkish: "tr",
+      chinese: "zh", indonesian: "id",
+    };
+    const SUPPORTED_LOCALES = new Set(["en", "ar", "de", "es", "fa", "fr", "id", "it", "ko", "pt", "ru", "tr", "zh"]);
+    let locale = await ask("BOT_LOCALE", L("زبان (fa/en/de/...)", "Language (fa/en/de/...)"), { defaultValue: values.BOT_LOCALE || "fa" });
+    for (;;) {
+      const normalized = locale.trim().toLowerCase();
+      const code = LOCALE_ALIASES[normalized] || normalized;
+      if (SUPPORTED_LOCALES.has(code)) { locale = code; break; }
+      process.stdout.write(`  \x1b[33m${L("زبان پشتیبانی نمی‌شود؛ کد دوحرفی مثل fa یا en بزن.", "Language not supported; enter a two-letter code like fa or en.")}\x1b[0m\n`);
+      locale = await ask("BOT_LOCALE", L("زبان (fa/en/de/...)", "Language (fa/en/de/...)"), { defaultValue: values.BOT_LOCALE || "fa" });
+    }
     values.BOT_LOCALE = locale;
     const currentModel = values.OPENCODE_MODEL_PROVIDER && values.OPENCODE_MODEL_ID
       ? `${values.OPENCODE_MODEL_PROVIDER}/${values.OPENCODE_MODEL_ID}`
       : "opencode/muse-spark-1.3-contributor-free";
-    const model = await ask("OPENCODE_MODEL", L("مدل (provider/model)", "Model (provider/model)"), { defaultValue: currentModel });
+    let model = await ask("OPENCODE_MODEL", L("مدل (provider/model)", "Model (provider/model)"), { defaultValue: currentModel });
+    for (;;) {
+      model = model.trim();
+      const slash = model.indexOf("/");
+      if (slash >= 1 && slash < model.length - 1) break;
+      if (model && !model.includes("/")) {
+        // Bare model id: complete it with the provider from the current/default model.
+        model = `${currentModel.split("/")[0]}/${model}`;
+        break;
+      }
+      process.stdout.write(`  \x1b[33m${L("مدل باید به شکل provider/model باشد.", "Model must be in provider/model form.")}\x1b[0m\n`);
+      model = await ask("OPENCODE_MODEL", L("مدل (provider/model)", "Model (provider/model)"), { defaultValue: currentModel });
+    }
     const slash = model.indexOf("/");
-    if (slash < 1 || slash === model.length - 1) throw new Error(L("مدل باید به شکل provider/model باشد.", "Model must be in provider/model form."));
     values.OPENCODE_MODEL_PROVIDER = model.slice(0, slash);
     values.OPENCODE_MODEL_ID = model.slice(slash + 1);
 
