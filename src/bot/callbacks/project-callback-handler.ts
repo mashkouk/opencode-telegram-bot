@@ -86,13 +86,18 @@ export async function handleProjectSelect(
 
     // Same switch race as sessions: drop a buffered merge chunk instead of
     // letting it fire into the new project.
+    // Answer first: the switch below can take seconds (pinned-message
+    // cleanup + Telegram rate-limit retries); answering only afterwards
+    // lets the callback query expire ("query is too old") and makes the
+    // tap look dead, forcing a second tap.
+    await ctx.answerCallbackQuery().catch(() => {});
     switchSessionCleanup(ctx.chat?.id ?? null, "project_selected");
     const keyboard = await switchToProject(ctx, selectedProject, "project_switched", {
       ensureEventSubscription: deps.ensureEventSubscription,
       presentation: createProjectSwitchPresentation(),
     });
 
-    await ctx.answerCallbackQuery();
+    await ctx.answerCallbackQuery().catch(() => {});
     await ctx.reply(t("projects.selected", { project: projectName }), {
       reply_markup: keyboard,
     });

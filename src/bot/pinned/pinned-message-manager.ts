@@ -1318,6 +1318,10 @@ export class PinnedMessageManager {
       return;
     }
 
+    if (this.state.messageId == null && getPinnedMessageId() == null) {
+      return;
+    }
+
     try {
       // Unpin all messages (ensures clean state)
       await this.api.unpinAllChatMessages(this.chatId).catch(() => {});
@@ -1371,7 +1375,14 @@ export class PinnedMessageManager {
     }
 
     try {
-      if (getPinnedDashboardEnabled()) {
+      // Only unpin when a dashboard pin actually exists. Calling
+      // unpinAllChatMessages unconditionally on every switch trips
+      // Telegram flood limits, and the API retry wrapper then stalls
+      // the handler for tens of seconds (dead buttons / double-tap).
+      if (
+        getPinnedDashboardEnabled() &&
+        (this.state.messageId != null || parkedLeftover != null || getPinnedMessageId() != null)
+      ) {
         await this.api.unpinAllChatMessages(this.chatId).catch(() => {});
       }
 
