@@ -30,6 +30,11 @@ const groups = {
     "BASH_TOOL_DISPLAY_MAX_LENGTH", "INITIAL_SETTINGS_PRESET",
   ],
 };
+// The Linux console (TERM=linux) cannot render Persian shaping; show
+// English labels there. Graphical/SSH terminals keep Persian.
+const UI_EN = process.env.TERM === "linux";
+const L = (fa, en) => (UI_EN ? en : fa);
+
 const required = new Set(["TELEGRAM_BOT_TOKEN", "TELEGRAM_ALLOWED_USER_ID", "OPENCODE_MODEL_PROVIDER", "OPENCODE_MODEL_ID"]);
 const isSecret = (key) => /TOKEN|PASSWORD|API_KEY|SECRET|PROXY_URL/i.test(key);
 const defaults = {
@@ -207,7 +212,7 @@ async function quickConfigure(home, values) {
       const trimmed = answer.trim();
       const next = (secret && answer.length && trimmed ? answer : trimmed) || defaultValue;
       if (!next) {
-        process.stdout.write("  \x1b[33mاین مقدار الزامی است.\x1b[0m\n");
+        process.stdout.write(`  \x1b[33m${L("این مقدار الزامی است.", "This value is required.")}\x1b[0m\n`);
         continue;
       }
       const problem = validationError(key, next);
@@ -216,7 +221,7 @@ async function quickConfigure(home, values) {
         continue;
       }
       try { encodeValue(next); } catch {
-        process.stdout.write("  \x1b[33mاین مقدار قابل ذخیره نیست.\x1b[0m\n");
+        process.stdout.write(`  \x1b[33m${L("این مقدار قابل ذخیره نیست.", "This value cannot be saved.")}\x1b[0m\n`);
         continue;
       }
       if (hintText) hint(hintText);
@@ -225,46 +230,46 @@ async function quickConfigure(home, values) {
   }
 
   try {
-    process.stdout.write("  \x1b[2mEnter مقدار پیش‌فرض را نگه می‌دارد. مقادیر حساس هنگام تایپ نمایش داده نمی‌شوند.\x1b[0m\n");
+    process.stdout.write(`  \x1b[2m${L("Enter مقدار پیش‌فرض را نگه می‌دارد. مقادیر حساس هنگام تایپ نمایش داده نمی‌شوند.", "Enter keeps the default. Secrets are hidden while typing.")}\x1b[0m\n`);
 
-    header(1, "توکن ربات تلگرام");
-    hint("از @BotFather با دستور /newbot بگیر.");
-    values.TELEGRAM_BOT_TOKEN = await ask("TELEGRAM_BOT_TOKEN", "توکن ربات");
+    header(1, L("توکن ربات تلگرام", "Telegram bot token"));
+    hint(L("از @BotFather با دستور /newbot بگیر.", "Get it from @BotFather with /newbot."));
+    values.TELEGRAM_BOT_TOKEN = await ask("TELEGRAM_BOT_TOKEN", L("توکن ربات", "Bot token"));
 
-    header(2, "شناسه عددی تلگرام شما (مالک)");
-    hint("از @userinfobot بگیر. نام کاربری قبول نیست.");
-    values.TELEGRAM_ALLOWED_USER_ID = await ask("TELEGRAM_ALLOWED_USER_ID", "شناسه عددی");
+    header(2, L("شناسه عددی تلگرام شما (مالک)", "Your numeric Telegram ID (owner)"));
+    hint(L("از @userinfobot بگیر. نام کاربری قبول نیست.", "Get it from @userinfobot. Usernames are not accepted."));
+    values.TELEGRAM_ALLOWED_USER_ID = await ask("TELEGRAM_ALLOWED_USER_ID", L("شناسه عددی", "Numeric ID"));
 
-    header(3, "زبان و مدل");
-    hint("زبان رابط ربات؛ پیش‌فرض فارسی است.");
-    const locale = await ask("BOT_LOCALE", "زبان (fa/en/de/...)", { defaultValue: values.BOT_LOCALE || "fa" });
+    header(3, L("زبان و مدل", "Language & model"));
+    hint(L("زبان رابط ربات؛ پیش‌فرض فارسی است.", "Bot UI language; default is Persian."));
+    const locale = await ask("BOT_LOCALE", L("زبان (fa/en/de/...)", "Language (fa/en/de/...)"), { defaultValue: values.BOT_LOCALE || "fa" });
     values.BOT_LOCALE = locale;
     const currentModel = values.OPENCODE_MODEL_PROVIDER && values.OPENCODE_MODEL_ID
       ? `${values.OPENCODE_MODEL_PROVIDER}/${values.OPENCODE_MODEL_ID}`
       : "opencode/muse-spark-1.3-contributor-free";
-    const model = await ask("OPENCODE_MODEL", "مدل (provider/model)", { defaultValue: currentModel });
+    const model = await ask("OPENCODE_MODEL", L("مدل (provider/model)", "Model (provider/model)"), { defaultValue: currentModel });
     const slash = model.indexOf("/");
-    if (slash < 1 || slash === model.length - 1) throw new Error("مدل باید به شکل provider/model باشد.");
+    if (slash < 1 || slash === model.length - 1) throw new Error(L("مدل باید به شکل provider/model باشد.", "Model must be in provider/model form."));
     values.OPENCODE_MODEL_PROVIDER = model.slice(0, slash);
     values.OPENCODE_MODEL_ID = model.slice(slash + 1);
 
-    header(4, "اتصال به OpenCode");
+    header(4, L("اتصال به OpenCode", "OpenCode connection"));
     values.OPENCODE_SERVER_VERSION = values.OPENCODE_SERVER_VERSION || "v2";
     values.OPENCODE_SERVER_USERNAME = values.OPENCODE_SERVER_USERNAME || "opencode";
     if (process.env.EASY_OPENCODE_URL) values.OPENCODE_API_URL = process.env.EASY_OPENCODE_URL;
     if (process.env.EASY_OPENCODE_PASSWORD) values.OPENCODE_SERVER_PASSWORD = process.env.EASY_OPENCODE_PASSWORD;
     if (!values.OPENCODE_SERVER_PASSWORD) {
-      hint("رمز سرویس OpenCode؛ اگر سرویس محلی است در فایل وضعیت ذخیره شده است.");
-      values.OPENCODE_SERVER_PASSWORD = await ask("OPENCODE_SERVER_PASSWORD", "رمز سرور OpenCode", { secret: true });
+      hint(L("رمز سرویس OpenCode؛ اگر سرویس محلی است در فایل وضعیت ذخیره شده است.", "OpenCode service password; for a local service it is stored in the state file."));
+      values.OPENCODE_SERVER_PASSWORD = await ask("OPENCODE_SERVER_PASSWORD", L("رمز سرور OpenCode", "OpenCode server password"), { secret: true });
     }
     values.OPENCODE_AUTO_RESTART_ENABLED = "true";
-    process.stdout.write("  \x1b[32m✔\x1b[0m اتصال OpenCode تنظیم شد\n");
+    process.stdout.write(`  \x1b[32m✔\x1b[0m ${L("اتصال OpenCode تنظیم شد", "OpenCode connection configured")}\n`);
 
     await saveConfig(home, values);
     const masked = values.TELEGRAM_BOT_TOKEN ? `${values.TELEGRAM_BOT_TOKEN.slice(0, 6)}…` : "-";
-    process.stdout.write(`\n  \x1b[32m✔\x1b[0m تنظیمات ذخیره شد (0600)\n`);
-    process.stdout.write(`     توکن: ${masked}   |   مالک: ${values.TELEGRAM_ALLOWED_USER_ID}   |   زبان: ${values.BOT_LOCALE}\n`);
-    process.stdout.write(`     مدل: ${values.OPENCODE_MODEL_PROVIDER}/${values.OPENCODE_MODEL_ID}\n`);
+    process.stdout.write(`\n  \x1b[32m✔\x1b[0m ${L("تنظیمات ذخیره شد", "Settings saved")} (0600)\n`);
+    process.stdout.write(`     ${L("توکن:", "Token:")} ${masked}   |   ${L("مالک:", "Owner:")} ${values.TELEGRAM_ALLOWED_USER_ID}   |   ${L("زبان:", "Language:")} ${values.BOT_LOCALE}\n`);
+    process.stdout.write(`     ${L("مدل:", "Model:")} ${values.OPENCODE_MODEL_PROVIDER}/${values.OPENCODE_MODEL_ID}\n`);
   } finally {
     prompt.close();
   }
